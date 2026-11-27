@@ -1,53 +1,110 @@
-# 紹介
+# IO_Bit Wiki
 
-IO_Bit は、バイナリをバイト単位・ビット単位で読み書きする PHP ライブラリです。
-画像・動画・音声などのファイル形式を PHP で解釈・編集するための土台として作りました。
+**IO_Bit** は、バイナリデータを **バイト単位・ビット単位** で読み書きするための PHP ライブラリです。  
+画像・動画・音声などのバイナリフォーマットを PHP で解釈・生成・編集するための共通基盤として開発されました（現在 v4.0.0 / MIT ライセンス / 外部ライブラリ依存なし）。
 
-次の IO_* ライブラリが IO_Bit を使っています。
+![IO_Bit 全体像](images/iobit-overview.png)
 
-- 画像: [IO_PNG](https://github.com/yoya/IO_PNG), [IO_JPEG](https://github.com/yoya/IO_JPEG), [IO_GIF](https://github.com/yoya/IO_GIF), [IO_TIFF](https://github.com/yoya/IO_TIFF), [IO_WebP](https://github.com/yoya/IO_WebP), [IO_HEIF](https://github.com/yoya/IO_HEIF), [IO_AVIF](https://github.com/yoya/IO_AVIF), [IO_Exif](https://github.com/yoya/IO_Exif), [IO_ICC](https://github.com/yoya/IO_ICC)
-- 動画: [IO_ISOBMFF](https://github.com/yoya/IO_ISOBMFF), [IO_FLV](https://github.com/yoya/IO_FLV), [IO_HEVC](https://github.com/yoya/IO_HEVC), [IO_AV1](https://github.com/yoya/IO_AV1)
-- 音声: [IO_MIDI](https://github.com/yoya/IO_MIDI), [IO_SoundFont](https://github.com/yoya/IO_SoundFont)
-- Flash: [IO_SWF](https://github.com/yoya/IO_SWF)
+---
 
-ライセンスは MIT です。
+## なぜ IO_Bit を使うのか
 
-# 概要
+PHP 標準の `unpack()` / `pack()` / `substr()` だけでもバイナリ処理は書けますが、実フォーマットを扱うと次のような手間が発生します。
 
-## インストール
+- **カーソル位置の管理が煩雑**: 読み進めるたびにオフセット変数を加算し、残りバイト数の境界チェックを毎回書く必要がある
+- **ビット単位の入出力が標準にない**: 1〜数十ビットのビットフィールド（MSB-first / LSB-first、バイト跨ぎ、符号付き 2 の補数）を自前でビット演算するとバグりやすい
+- **エンディアンや 24bit・BCD がバラバラ**: フォーマットごとに BE / LE・符号あり/なし・24bit 整数などが混在する
+- **サイズやチェックサムの後書き**: チャンクや Box の先頭に「後続データの長さ」を書く際、一旦仮置きしてから先頭を書き戻す処理が必要になる
 
-composer でも、PHP の include_path に置いても動きます。必要なのは PHP 本体だけです。
+`IO_Bit` はこれらを **1 つのクラスとシンプルなカーソルモデル** にまとめ、バイナリパーサ・ビルダーを素直に書けるようにしています。
 
+---
+
+## 採用ライブラリ（IO_* エコシステム）
+
+次の `IO_*` ライブラリが土台として `IO_Bit` を利用しています。フォーマットによって使われる機能もさまざまです。
+
+| 分野 | ライブラリ | 主に使われる IO_Bit の機能 |
+|---|---|---|
+| **画像** | [IO_PNG](https://github.com/yoya/IO_PNG), [IO_JPEG](https://github.com/yoya/IO_JPEG), [IO_GIF](https://github.com/yoya/IO_GIF), [IO_TIFF](https://github.com/yoya/IO_TIFF), [IO_WebP](https://github.com/yoya/IO_WebP), [IO_HEIF](https://github.com/yoya/IO_HEIF), [IO_AVIF](https://github.com/yoya/IO_AVIF), [IO_Exif](https://github.com/yoya/IO_Exif), [IO_ICC](https://github.com/yoya/IO_ICC) | BE/LE 整数、マーカー探索での `incrementOffset` 戻り、GIF/WebP の LSB ビット列、`set*` によるチャンク長書き戻し |
+| **動画** | [IO_ISOBMFF](https://github.com/yoya/IO_ISOBMFF), [IO_FLV](https://github.com/yoya/IO_FLV), [IO_HEVC](https://github.com/yoya/IO_HEVC), [IO_AV1](https://github.com/yoya/IO_AV1) | 24/32/64bit 整数、ISOBMFF Box の `setUI32BE` 書き戻し、HEVC/AV1 の MSB ビット列 |
+| **音声** | [IO_MIDI](https://github.com/yoya/IO_MIDI), [IO_SoundFont](https://github.com/yoya/IO_SoundFont) | BE/LE 整数、バイト列読み込み、`hexdump` デバッグ |
+| **Flash** | [IO_SWF](https://github.com/yoya/IO_SWF) | LE 整数、MSB ビットフィールド（`RECT` 等での `need_bits_signed` / `putSIBits`）、`byteAlign` |
+
+---
+
+## 動作環境とインストール
+
+- **動作環境**: PHP 5.1.0 以上（PHP 8.x 対応、外部拡張・依存ライブラリ不要）
+- **ライセンス**: MIT License
+
+### Composer でインストール
+
+```sh
+composer require yoya/io_bit
 ```
-% composer require yoya/io_bit
+
+### 手動配置（git clone / include_path）
+
+```sh
+git clone https://github.com/yoya/IO_Bit.git
+cp -r IO_Bit/IO <PHP_INCLUDE_DIR>/.
 ```
 
+Composer を使わない場合は `require_once 'IO/Bit.php';` で読み込めます（`IO/Bit/Exception.php` は内部で自動読み込みされます）。
+
+---
+
+## クイックスタート
+
+```php
+<?php
+require_once 'IO/Bit.php';
+
+// 1. バイナリを書き込む
+$writer = new IO_Bit();
+$writer->putUI8(0x47);          // 8bit 符号なし整数
+$writer->putUI16BE(0x1234);     // 16bit ビッグエンディアン
+$writer->putUIBits(5, 3);       // MSB から 3bit (101)
+$writer->putSIBits(-2, 5);      // MSB から 5bit 符号付き (11110) → 合わせて 10111110 = 0xbe
+$data = $writer->output();      // "\x47\x12\x34\xbe"
+
+// 2. バイナリを読み込む
+$reader = new IO_Bit();
+$reader->input($data);
+var_dump($reader->getUI8());      // int(71)   = 0x47
+var_dump($reader->getUI16BE());   // int(4660) = 0x1234
+var_dump($reader->getUIBits(3));  // int(5)
+var_dump($reader->getSIBits(5));  // int(-2)
 ```
-% git clone https://github.com/yoya/IO_Bit.git
-% cp -r IO_Bit/IO <PHP_INCLUDE_DIR>/.
-```
 
-## できること
+---
 
-- 整数の読み書き: 8 / 16 / 24 / 32 / 64 ビット、符号無し・符号付き、ビッグエンディアン・リトルエンディアン
-- ビット単位の読み書き: 任意のビット幅、符号無し・符号付き、MSB から・LSB から
-- バイト列の読み書き、区切り文字までの読み込み
-- 読み書きの位置の移動 (戻る・進む・バイト境界への切り上げ)
-- 位置を指定した上書き (長さなどを後から書き戻す)
-- 16 進ダンプの表示
+## できること一覧
 
-# ページ一覧
+- **整数の読み書き**: 8 / 16 / 24 / 32 / 64 ビット、符号無し (`UI`)・符号付き (`SI`)、ビッグエンディアン (`BE`)・リトルエンディアン (`LE`)、1 バイト BCD (`UIBCD8`)
+- **ビット単位の読み書き**: 任意のビット幅、符号無し・符号付き（2 の補数）、MSB-first と LSB-first 両対応
+- **バイト列の読み書き**: 固定長読み込み・パディング付き書き込み・区切り文字列までの読み込み (`getDataUntil`)
+- **柔軟なカーソル移動**: 現在位置の取得/設定、バイト・ビット単位の前後移動 (`incrementOffset`)、バイト境界切り上げ (`byteAlign`)、残量判定 (`hasNextData`)
+- **ランダム位置の上書き**: `set*` 系で現在カーソルを動かさず任意の位置を書き換え（長さフィールドの後書きなど）
+- **デバッグ支援**: 16 進 + ASCII ダンプ表示 (`hexdump`)、必要ビット幅計算 (`need_bits_unsigned` / `need_bits_signed`)
+
+---
+
+## ページ一覧
 
 | ページ | 内容 |
 |---|---|
-| [設計](https://github.com/yoya/IO_Bit/wiki/Design) | データと位置、メソッドの名前の付け方、get / put / set の違い、ビットの順番、実装の詳細、既知の制限 |
-| [利用方](https://github.com/yoya/IO_Bit/wiki/Usage) | 読み込み・書き込み・書き戻し・ビットフィールド・位置の移動のコード例、サンプル |
-| [機能](https://github.com/yoya/IO_Bit/wiki/API) | 公開メソッドの一覧 |
+| [[設計\|Design]] | 内部構造（`_data` とカーソル）、`get`/`put`/`set` の違い、`byteAlign()`、MSB/LSB ビット順、エンディアン・2 の補数、64bit 整数と既知の制限 |
+| [[利用方\|Usage]] | PNG・ISOBMFF・SWF・GIF/WebP・JPEG 風の実践コード例、長さの後書き、区切り読み込み、24/64bit 書き込みイディオム、CLI サンプル |
+| [[機能\|API]] | 全公開メソッドのリファレンス（引数・戻り値・`byteAlign` の有無・例外条件）と目的別の逆引き早見表 |
 
-# テスト
+---
 
+## テストの実行
+
+リポジトリには依存なしの回帰テストが含まれています。失敗すると終了コード `1` を返します。
+
+```sh
+php tests/run.php
 ```
-% php tests/run.php
-```
-
-依存の無い回帰テストです。失敗すると終了コード 1 を返します。
