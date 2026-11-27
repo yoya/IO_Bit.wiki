@@ -1,6 +1,8 @@
-[[Home]] > [[利用方|Usage]]
+[[Home]] > [[使い方|Usage]]
 
-# 利用方と実践レシピ集
+# 使い方と実践レシピ集
+
+PHP 例は `IO/Bit.php` を `include_path` から読める手動配置を前提にしています。Composer を使う場合は、各例の読み込み行をプロジェクトの `vendor/autoload.php` の読み込みに置き換えてください。
 
 メソッドの網羅的なリファレンスは [[機能|API]]、内部モデルやビット順・バイト境界のルールは [[設計|Design]] を参照してください。
 
@@ -15,12 +17,19 @@
 require_once 'IO/Bit.php';
 
 $bit = new IO_Bit();
-$bit->input(file_get_contents('test.png'));
+$data = file_get_contents('test.png');
+if ($data === false) {
+    throw new RuntimeException('Cannot read test.png');
+}
+$bit->input($data);
 
 try {
     $signature = $bit->getData(8);   // "\x89PNG\r\n\x1a\n"
     $length    = $bit->getUI32BE();  // 13 (IHDR の長さ)
     $type      = $bit->getData(4);   // "IHDR"
+    if ($signature !== "\x89PNG\r\n\x1a\n" || $length !== 13 || $type !== 'IHDR') {
+        throw new IO_Bit_Exception('Invalid PNG signature or IHDR');
+    }
     $width     = $bit->getUI32BE();  // 画像幅
     $height    = $bit->getUI32BE();  // 画像高さ
     $depth     = $bit->getUI8();     // ビット深度
@@ -54,21 +63,23 @@ $data = $bit->output();    // "\x47\x34\x12abc"
 
 ISOBMFF (MP4) の Box や PNG/RIFF チャンクのように、**中身をすべて書き終わるまで先頭の長さフィールドが決まらない** ケースでは、仮の `0` を書いてから `set*` で書き戻します。
 
-![長さの後書きパターン](images/backpatch-length-pattern.png)
+![長さの後書きパターンの模式図](images/backpatch-length-pattern.png)
+
+模式図では 12 バイトの配置を使い、以下のコード例では互換ブランドなどを含む 28 バイトの box を書き出します。
 
 ```php
 <?php
 require_once 'IO/Bit.php';
 
 $bit = new IO_Bit();
-$startOffset = $bit->getOffset()[0]; // 開始位置を控える (ここでは 0)
+list($startOffset) = $bit->getOffset(); // 開始位置を控える (ここでは 0)
 $bit->putUI32BE(0);                  // 長さの仮置き (4 バイト)
 $bit->putData("ftyp");
 $bit->putData("isom");
 $bit->putUI32BE(0x00000200);
 $bit->putData("isomiso2mp41");
 
-list($endOffset, $dummy) = $bit->getOffset();
+list($endOffset) = $bit->getOffset();
 $boxSize = $endOffset - $startOffset;
 $bit->setUI32BE($boxSize, $startOffset); // カーソルを末尾に保ったまま先頭を上書き
 
@@ -76,7 +87,7 @@ $data = $bit->output(); // 先頭 4 バイトが "\x00\x00\x00\x1c" (28) にな�
 ```
 
 > [!TIP]
-> ネストしたチャンク・Box を書くときは、各階層で `$startOffset = $bit->getOffset()[0]` をローカル変数に保持しておけば、内側・外側の順に安全にサイズを書き戻せます。
+> ネストしたチャンク・Box を書くときは、各階層で `list($startOffset) = $bit->getOffset()` をローカル変数に保持しておけば、内側・外側の順に安全にサイズを書き戻せます。
 
 ---
 
@@ -113,12 +124,12 @@ $data = $w->output();          // 5 + 14*4 = 61 ビット → 8 バイト (残�
 $r = new IO_Bit();
 $r->input($data);
 $n = $r->getUIBits(5);         // 14
-$vals = [
+$vals = array(
     $r->getSIBits($n),         // -100
     $r->getSIBits($n),         // 5000
     $r->getSIBits($n),         // 0
     $r->getSIBits($n),         // 3200
-];
+);
 $r->byteAlign();               // 次のバイト境界へ揃える
 ```
 
@@ -160,7 +171,7 @@ require_once 'IO/Bit.php';
 $r = new IO_Bit();
 $r->input("\xff\xd8\xff\xe0\x00\x10");
 
-// 1. 先読みしてから 1 バイト戻る
+// 1. 先読みしてから 2 バイト戻る
 $tag = $r->getUI16BE();        // 0xffd8 (SOI)
 $marker = $r->getUI16BE();     // 0xffe0 (APP0)
 $r->incrementOffset(-2, 0);    // APP0 マーカーの先頭へ 2 バイト巻き戻す
@@ -185,6 +196,8 @@ $r->setOffset(0, 0);           // 先頭に戻る
 
 ```php
 <?php
+require_once 'IO/Bit.php';
+
 $r = new IO_Bit();
 $r->input("Title\x00Hello World");
 $keyword = $r->getDataUntil("\x00"); // "Title" (NUL は消費される)
@@ -193,10 +206,12 @@ $rest    = $r->getDataUntil(false);  // "Hello World" (残り全部を読む)
 
 ### 固定長・パディング付きの書き込み (`putData` / `setData`)
 
-第 2 引数 `$data_len` を指定すると、短い場合は `$pad_string`（既定 `\0`）で右側を埋め、長い場合は切り詰めます。
+`putData()` の第2引数または `setData()` の第3引数に `$data_len` を指定すると、短い場合は `$pad_string`（既定 `\0`）で右側を埋め、長い場合は切り詰めます。
 
 ```php
 <?php
+require_once 'IO/Bit.php';
+
 $w = new IO_Bit();
 $w->putData("ABC", 6);         // "ABC\x00\x00\x00" (6 バイトにパディング)
 $w->putData("ABCDEFGH", 4);    // "ABCD" (4 バイトに切り詰め)
@@ -210,6 +225,8 @@ $w->putData("ABCDEFGH", 4);    // "ABCD" (4 バイトに切り詰め)
 
 ```php
 <?php
+require_once 'IO/Bit.php';
+
 $w = new IO_Bit();
 
 // 24bit ビッグエンディアン (例: FLV タグのデータサイズ 0x010203)
@@ -233,10 +250,12 @@ $w->putUI32BE($v64 & 0xffffffff);
 
 ### BCD (`getUIBCD8` / `putUIBCD8`)
 
-1 バイトの上位 4bit と下位 4bit でそれぞれ 10 進数 1 桁を表す形式です（例: `0x26` ↔ `26`）。
+1 バイトの上位 4bit と下位 4bit でそれぞれ 10 進数 1 桁を表す形式です（例: `0x26` ↔ `26`）。読み込み時は各桁が 0〜9 か検証しないため、必要なら呼び出し側で確認します。
 
 ```php
 <?php
+require_once 'IO/Bit.php';
+
 $w = new IO_Bit();
 $w->putUIBCD8(59);             // "\x59"
 $r = new IO_Bit();
@@ -250,6 +269,8 @@ echo $r->getUIBCD8();          // 59
 
 ```php
 <?php
+require_once 'IO/Bit.php';
+
 $bit = new IO_Bit();
 $bit->input("Hello, IO_Bit! Binary dump test.");
 $bit->hexdump(0, 32, 16);

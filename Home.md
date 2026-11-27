@@ -33,6 +33,21 @@ yoya アカウントの公開リポジトリのうち、PHP 版の `IO_Bit` を�
 | **フォント** | [IO_TTF](https://github.com/yoya/IO_TTF) | テーブルディレクトリのオフセットや長さを `getUI32BE()` で読み込み |
 | **アーカイブ・圧縮** | [IO_Zip](https://github.com/yoya/IO_Zip), [IO_Zlib](https://github.com/yoya/IO_Zlib) | ZIP ヘッダの LE 整数、Deflate ブロックの LSB ビット列 |
 
+`IO_HEIF` は親クラスの box 処理に加え、独自の HEVC 変換処理でも `IO_Bit` を使います。`IO_AVIF` は Composer で `yoya/io_bit` を直接要求し、`IO_F4V` と同様に box 処理を `IO_ISOBMFF` から継承します。`IO_JPEGXR` は `IO_TIFF` を継承します。
+
+```mermaid
+flowchart LR
+    AVIF["IO_AVIF"] --> BMFF["IO_ISOBMFF"]
+    F4V["IO_F4V"] --> BMFF
+    HEIF["IO_HEIF"] --> BMFF
+    JPEGXR["IO_JPEGXR"] --> TIFF["IO_TIFF"]
+    HEIF --> BIT["IO_Bit"]
+    BMFF --> BIT
+    TIFF --> BIT
+```
+
+矢印は継承または実装からの利用を表します。Composer の依存宣言は各リポジトリの `composer.json` を参照してください。
+
 ---
 
 ## 動作環境とインストール
@@ -59,9 +74,11 @@ Composer を使わない場合は `require_once 'IO/Bit.php';` で読み込め�
 
 ## クイックスタート
 
+Composer でインストールしたプロジェクトのルートに次のスクリプトを置きます。手動配置の場合は読み込み行を `require_once 'IO/Bit.php';` に置き換えます。
+
 ```php
 <?php
-require_once 'IO/Bit.php';
+require_once dirname(__FILE__) . '/vendor/autoload.php';
 
 // 1. バイナリを書き込む
 $writer = new IO_Bit();
@@ -84,8 +101,8 @@ var_dump($reader->getSIBits(5));  // int(-2)
 
 ## できること一覧
 
-- **整数の読み書き**: 8 / 16 / 24 / 32 / 64 ビット、符号無し (`UI`)・符号付き (`SI`)、ビッグエンディアン (`BE`)・リトルエンディアン (`LE`)、1 バイト BCD (`UIBCD8`)
-- **ビット単位の読み書き**: 任意のビット幅、符号無し・符号付き（2 の補数）、MSB-first と LSB-first 両対応
+- **整数の入出力**: 読み込みは 8 / 16 / 24 / 32 / 64 ビット、書き込みは 8 / 16 / 32 ビット。符号無し (`UI`)・符号付き (`SI`)、ビッグエンディアン (`BE`)・リトルエンディアン (`LE`)、1 バイト BCD (`UIBCD8`)
+- **ビット単位の読み書き**: PHP の整数幅と表現範囲に収まるビットフィールド、符号無し・符号付き（2 の補数）、MSB-first と LSB-first 両対応
 - **バイト列の読み書き**: 固定長読み込み・パディング付き書き込み・区切り文字列までの読み込み (`getDataUntil`)
 - **柔軟なカーソル移動**: 現在位置の取得/設定、バイト・ビット単位の前後移動 (`incrementOffset`)、バイト境界切り上げ (`byteAlign`)、残量判定 (`hasNextData`)
 - **ランダム位置の上書き**: `set*` 系で現在カーソルを動かさず任意の位置を書き換え（長さフィールドの後書きなど）
@@ -98,7 +115,7 @@ var_dump($reader->getSIBits(5));  // int(-2)
 | ページ | 内容 |
 |---|---|
 | [[設計\|Design]] | 内部構造（`_data` とカーソル）、`get`/`put`/`set` の違い、`byteAlign()`、MSB/LSB ビット順、エンディアン・2 の補数、64bit 整数と既知の制限 |
-| [[利用方\|Usage]] | PNG・ISOBMFF・SWF・GIF/WebP・JPEG 風の実践コード例、長さの後書き、区切り読み込み、24/64bit 書き込みイディオム、CLI サンプル |
+| [[使い方\|Usage]] | PNG・ISOBMFF・SWF・GIF/WebP・JPEG 風の実践コード例、長さの後書き、区切り読み込み、24/64bit 書き込みイディオム、CLI サンプル |
 | [[機能\|API]] | 全公開メソッドのリファレンス（引数・戻り値・`byteAlign` の有無・例外条件）と目的別の逆引き早見表 |
 
 ---

@@ -3,7 +3,7 @@
 # API リファレンス
 
 `IO_Bit` クラス（[IO/Bit.php](https://github.com/yoya/IO_Bit/blob/master/IO/Bit.php)）の全公開メソッド一覧です。  
-命名規則やカーソル・ビット順の仕様は [[設計|Design]]、実践的なコード例は [[利用方|Usage]] を参照してください。
+命名規則やカーソル・ビット順の仕様は [[設計|Design]]、実践的なコード例は [[使い方|Usage]] を参照してください。
 
 ---
 
@@ -31,19 +31,19 @@
 | `input($data)` | `$data`: `string` | `void` | — | `$_data` にバイナリ文字列を設定し、位置を `(0, 0)` に初期化する |
 | `output($offset = 0)` | `$offset`: `int` (既定 `0`) | `string` | しない | 先頭から現在位置まで（`_bit_offset > 0` ならそのバイトを含む）を返す（※1） |
 | `getOffset()` | なし | `array(int, int)` | しない | 現在位置を `array($byte_offset, $bit_offset)` で返す |
-| `setOffset($byte_offset, $bit_offset)` | `int, int` | `bool` (`true`) | しない | 現在位置を指定のバイト・ビット位置に設定する |
+| `setOffset($byte_offset, $bit_offset)` | `int, int` | `bool` (`true`) | しない | 現在位置を指定のバイト・ビット位置に設定する。引数の範囲検査やビット位置の正規化は行わない |
 | `incrementOffset($byte_offset, $bit_offset)` | `int, int` | `bool` (`true`) | しない | 現在位置を指定量だけ進める。負数や 8 以上のビット指定も繰り上がり・繰り下がりする |
 | `byteAlign()` | なし | `void` | — | `_bit_offset > 0` の場合、`_byte_offset` を `+1` し `_bit_offset` を `0` に切り上げる |
 | `hasNextData($byte_len = 1, $bit_len = 0)` | `int` (`1`), `int` (`0`) | `bool` | しない | 現在位置からさらに `$byte_len` バイト + `$bit_len` ビット以上のデータが残っているか判定する |
 
 > [!NOTE]
-> ※1 `output($offset)`: 内部で「切り上げ後の出力長が `strlen($_data)` と等しい場合は `$_data` 全体をそのまま返す」判定を先に行うため、`$offset > 0` を指定してもデータ全体が返ることがあります。部分切り出しには `substr($bit->output(), $offset)` を推奨します。
+> ※1 `output($offset)`: 内部で「切り上げ後の出力長が `strlen($_data)` と等しい場合は `$_data` 全体をそのまま返す」判定を先に行います。それ以外の場合はカーソルから求めた出力長を `substr()` の第3引数に渡します。部分切り出しには `substr($bit->output(), $offset)` を推奨します。
 
 ---
 
 ## 読み込み（`get*`）
 
-読み込み系メソッドはすべて、データが足りない場合に **`IO_Bit_Exception`** をスローします（`getSIBits(0)` / `getSIBitsLSB(0)` / `getUIBits(0)` / `getUIBitsLSB(0)` などの幅 0 指定を除く）。
+指定された幅を読み取るためのデータが不足すると `IO_Bit_Exception` をスローします。幅 0 のビット読み込みは `0` を返します。`getDataUntil()` は区切りが見つからない場合も末尾まで読み、読み取った文字列を返します。
 
 ### 整数・バイト列・BCD
 
@@ -93,7 +93,7 @@
 | `putUIBCD8($value)` | `int` | `bool` | する | 0〜99 の値を 1 バイト BCD として末尾に追記 |
 | `putData($data, $data_len = null, $pad_string = "\0")` | `string, ?int, string` | `bool` | する | バイト列を末尾に追記。`$data_len` 指定時は短い分を `$pad_string` で右埋め、長い分は切り詰め |
 
-24 ビットと 64 ビットの `put*` メソッドはありません（代替方法は [[利用方|Usage]] の「24 ビット / 64 ビット整数の書き込みイディオム」を参照）。
+24 ビットと 64 ビットの `put*` メソッドはありません（代替方法は [[使い方|Usage]] の「24 ビット / 64 ビット整数の書き込みイディオム」を参照）。
 
 ### ビット単位
 
