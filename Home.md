@@ -22,14 +22,16 @@ PHP 標準の `unpack()` / `pack()` / `substr()` だけでもバイナリ処理�
 
 ## 採用ライブラリ（IO_* エコシステム）
 
-次の `IO_*` ライブラリが土台として `IO_Bit` を利用しています。フォーマットによって使われる機能もさまざまです。
+yoya アカウントの公開リポジトリのうち、PHP 版の `IO_Bit` を使う25件です。読み書きを直接呼ぶライブラリと、親クラスを通じて使うライブラリがあります。
 
 | 分野 | ライブラリ | 主に使われる IO_Bit の機能 |
 |---|---|---|
-| **画像** | [IO_PNG](https://github.com/yoya/IO_PNG), [IO_JPEG](https://github.com/yoya/IO_JPEG), [IO_GIF](https://github.com/yoya/IO_GIF), [IO_TIFF](https://github.com/yoya/IO_TIFF), [IO_WebP](https://github.com/yoya/IO_WebP), [IO_HEIF](https://github.com/yoya/IO_HEIF), [IO_AVIF](https://github.com/yoya/IO_AVIF), [IO_Exif](https://github.com/yoya/IO_Exif), [IO_ICC](https://github.com/yoya/IO_ICC) | BE/LE 整数、マーカー探索での `incrementOffset` 戻り、GIF/WebP の LSB ビット列、`set*` によるチャンク長書き戻し |
-| **動画** | [IO_ISOBMFF](https://github.com/yoya/IO_ISOBMFF), [IO_FLV](https://github.com/yoya/IO_FLV), [IO_HEVC](https://github.com/yoya/IO_HEVC), [IO_AV1](https://github.com/yoya/IO_AV1) | 24/32/64bit 整数、ISOBMFF Box の `setUI32BE` 書き戻し、HEVC/AV1 の MSB ビット列 |
-| **音声** | [IO_MIDI](https://github.com/yoya/IO_MIDI), [IO_SoundFont](https://github.com/yoya/IO_SoundFont) | BE/LE 整数、バイト列読み込み、`hexdump` デバッグ |
+| **画像** | [IO_PNG](https://github.com/yoya/IO_PNG), [IO_JPEG](https://github.com/yoya/IO_JPEG), [IO_JPEGXR](https://github.com/yoya/IO_JPEGXR), [IO_GIF](https://github.com/yoya/IO_GIF), [IO_TIFF](https://github.com/yoya/IO_TIFF), [IO_WebP](https://github.com/yoya/IO_WebP), [IO_HEIF](https://github.com/yoya/IO_HEIF), [IO_AVIF](https://github.com/yoya/IO_AVIF), [IO_Exif](https://github.com/yoya/IO_Exif), [IO_ICC](https://github.com/yoya/IO_ICC) | BE/LE 整数、マーカー探索での `incrementOffset` 戻り、GIF/WebP の LSB ビット列、`set*` によるチャンク長書き戻し |
+| **動画** | [IO_ISOBMFF](https://github.com/yoya/IO_ISOBMFF), [IO_FLV](https://github.com/yoya/IO_FLV), [IO_F4V](https://github.com/yoya/IO_F4V), [IO_HEVC](https://github.com/yoya/IO_HEVC), [IO_AV1](https://github.com/yoya/IO_AV1), [IO_VP6](https://github.com/yoya/IO_VP6) | 24/32/64bit 整数、ISOBMFF Box の `setUI32BE` 書き戻し、HEVC・AV1・VP6 のビットフィールド |
+| **音声** | [IO_MIDI](https://github.com/yoya/IO_MIDI), [IO_MFi](https://github.com/yoya/IO_MFi), [IO_SMAF](https://github.com/yoya/IO_SMAF), [IO_SoundFont](https://github.com/yoya/IO_SoundFont), [IO_WAV](https://github.com/yoya/IO_WAV) | BE/LE 整数、チャンクサイズ、バイト列の読み込み |
 | **Flash** | [IO_SWF](https://github.com/yoya/IO_SWF) | LE 整数、MSB ビットフィールド（`RECT` 等での `need_bits_signed` / `putSIBits`）、`byteAlign` |
+| **フォント** | [IO_TTF](https://github.com/yoya/IO_TTF) | テーブルディレクトリのオフセットや長さを `getUI32BE()` で読み込み |
+| **アーカイブ・圧縮** | [IO_Zip](https://github.com/yoya/IO_Zip), [IO_Zlib](https://github.com/yoya/IO_Zlib) | ZIP ヘッダの LE 整数、Deflate ブロックの LSB ビット列 |
 
 ---
 
