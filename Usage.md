@@ -139,14 +139,18 @@ $r->byteAlign();               // 次のバイト境界へ揃える
 
 GIF の LZW コード列や Deflate、WebP VP8L のように **1 バイト内の下位ビットから順に詰める** フォーマットでは、`*LSB` メソッドを使います。
 
+![LSB-first の書き込み順。3ビットの値3は最初のバイトの b0〜b2、7ビットの値22は最初のバイトの b3〜b7 と次のバイトの b0〜b1 に入る](images/lsb-fields-across-bytes.png)
+
+図の各バイトは書き込み順（b0 から b7）で並べています。2つ目の値を書き終えたときのカーソルは `(1, 2)` です。`output()` は次のバイトの未使用6ビットも含めて2バイトを返します。
+
 ```php
 <?php
 require_once 'IO/Bit.php';
 
 // LSB-first で 3bit + 7bit を書き込む
 $w = new IO_Bit();
-$w->putUIBitsLSB(3, 3);    // b0..b2 に 011
-$w->putUIBitsLSB(22, 7);   // Byte0 残りに 10110、Byte1 の b0..b1 に 00
+$w->putUIBitsLSB(3, 3);    // b0, b1, b2 の順に 1, 1, 0
+$w->putUIBitsLSB(22, 7);   // Byte 0 の b3 から 0, 1, 1, 0, 1、Byte 1 に 0, 0
 $data = $w->output();      // "\xb3\x00" (0xB3 = 10110_011)
 
 $r = new IO_Bit();
