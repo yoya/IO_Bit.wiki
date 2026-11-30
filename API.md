@@ -18,7 +18,7 @@
 | バイト列 / NUL 終端文字列を読む | `getData($len)` / `getDataUntil("\0")` |
 | MSB / LSB でビット列を読む | `getUIBits($w)` `getSIBits($w)` / `getUIBitsLSB($w)` `getSIBitsLSB($w)` |
 | 末尾にバイト・整数・ビットを書く | `putData()` `putUI*()` `putUIBits()` `putUIBitsLSB()` 等 |
-| 指定位置の長さを後から書き戻す | `setUI8()` `setUI16BE()` `setUI32BE()` `setData()` `setUIBits()` 等 |
+| 指定位置の値を上書きする（長さの後書きなど） | `setUI8()` `setUI16BE()` `setUI32BE()` `setData()` `setUIBits()` 等 |
 | 必要なビット数を計算する | `need_bits_unsigned($n)` / `need_bits_signed($n)` |
 | 16 進ダンプで中身を確認する | `hexdump($offset, $length, $limit)` |
 
